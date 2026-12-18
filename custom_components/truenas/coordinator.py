@@ -18,11 +18,12 @@ from homeassistant.const import (
 )
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers.redact import async_redact_data
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from packaging import version
 from truenaspy import TruenasException, TruenasWebsocket
 
-from .const import DOMAIN
+from .const import DOMAIN, TO_REDACT
 from .helpers import finditem
 
 _LOGGER = logging.getLogger(__name__)
@@ -231,7 +232,10 @@ class TruenasDataUpdateCoordinator(DataUpdateCoordinator):
         }
 
         data.update(other_data)
-        _LOGGER.debug("Truenas Data: %s", data)
+        if _LOGGER.isEnabledFor(logging.DEBUG):
+            # Task payloads (cloudsync, replication, rsync) embed credentials:
+            # never log them unredacted.
+            _LOGGER.debug("Truenas Data: %s", async_redact_data(data, TO_REDACT))
 
         return data
 

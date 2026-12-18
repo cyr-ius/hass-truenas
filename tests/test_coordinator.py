@@ -220,3 +220,59 @@ async def test_event_callback_notify_pushes_data(
     with patch.object(coordinator, "async_set_updated_data") as push:
         await cb({"collection": "n.scalar", "msg": "added", "fields": {"v": 1}})
     push.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# _fetch_data — debug log must not leak task credentials
+# ---------------------------------------------------------------------------
+
+
+async def test_fetch_data_debug_log_redacts_credentials(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Credentials embedded in task payloads are redacted in the debug log."""
+    coordinator = TruenasDataUpdateCoordinator(hass, config_entry)
+
+    responses: dict[str, Any] = {
+        "system.info": {"version": "25.10.0"},
+        "disk.details": {"used": [], "unused": []},
+        "disk.temperatures": {},
+        "cloudsync.query": [
+            {
+                "id": 1,
+                "path": "/mnt/tank/data",
+                "encryption_password": "cloud-enc-pass",
+                "credentials": {
+                    "id": 3,
+                    "provider": {"type": "S3", "secret_access_key": "s3-secret"},
+                },
+            }
+        ],
+        "replication.query": [
+            {
+                "id": 2,
+                "ssh_credentials": {
+                    "id": 4,
+                    "attributes": {"private_key": "ssh-private-key"},
+                },
+            }
+        ],
+    }
+
+    async def _call(method: str, params: Any = None) -> Any:
+        return responses.get(method, [])
+
+    coordinator.websocket = MagicMock()
+    coordinator.websocket.async_call = AsyncMock(side_effect=_call)
+
+    with caplog.at_level("DEBUG", logger="custom_components.truenas.coordinator"):
+        data = await coordinator._fetch_data()
+
+    assert "Truenas Data" in caplog.text
+    for secret in ("cloud-enc-pass", "s3-secret", "ssh-private-key"):
+        assert secret not in caplog.text
+    # The data handed to the entities is left untouched.
+    assert data["cloudsync"][0]["encryption_password"] == "cloud-enc-pass"
+    assert data["cloudsync"][0]["path"] == "/mnt/tank/data"
