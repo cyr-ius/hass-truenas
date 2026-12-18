@@ -96,10 +96,17 @@ class UpdateSensor(TruenasEntity, UpdateEntity):
 
         async def _on_job(event: dict[str, Any]) -> None:
             fields = event.get("fields", {})
-            _LOGGER.debug("update.run job event (tracking id=%s): %s", job_id, fields)
             if job_id is None or fields.get("id") != job_id:
                 return
             percent = finditem(fields, "progress.percent")
+            # Log only the tracked job's status: job fields carry the call
+            # arguments of every TrueNAS job, which may include secrets.
+            _LOGGER.debug(
+                "update.run job %s: state=%s, percent=%s",
+                job_id,
+                fields.get("state"),
+                percent,
+            )
             if isinstance(percent, (int, float)) and 0 < percent < 100:
                 self._install_progress = int(percent)
                 self.async_write_ha_state()

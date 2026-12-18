@@ -5,6 +5,7 @@ from collections.abc import Generator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -116,7 +117,15 @@ def _mock_system_job(
             # Let async_call return and assign job_id before firing the event.
             await asyncio.sleep(0)
             # An event for another job must be ignored.
-            await captured["core.get_jobs"]({"fields": {"id": 1, "state": "SUCCESS"}})
+            await captured["core.get_jobs"](
+                {
+                    "fields": {
+                        "id": 1,
+                        "state": "SUCCESS",
+                        "arguments": [{"password": "other-job-secret"}],
+                    }
+                }
+            )
             await captured["core.get_jobs"](
                 {"fields": {"id": 42, "state": "SUCCESS", "progress": {"percent": 50}}}
             )
@@ -133,6 +142,7 @@ def _mock_system_job(
 async def test_system_update_install_calls_websocket(
     hass: HomeAssistant,
     coordinator: TruenasDataUpdateCoordinator,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The System install calls 'update.run' and tracks the job until it ends."""
     entity = UpdateSensor(coordinator, RESOURCE_LIST_25_10[0])
@@ -142,8 +152,13 @@ async def test_system_update_install_calls_websocket(
     with (
         patch.object(UpdateSensor, "async_write_ha_state"),
         patch.object(coordinator, "async_refresh", new=AsyncMock()) as refresh,
+        caplog.at_level("DEBUG", logger="custom_components.truenas.update"),
     ):
         await entity.async_install(None, False)
+
+    # Events of other jobs (and their arguments) are never logged.
+    assert "update.run job 42" in caplog.text
+    assert "other-job-secret" not in caplog.text
 
     assert methods == ["update.run"]
     coordinator.websocket.async_call.assert_awaited_once_with(

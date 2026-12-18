@@ -16,15 +16,6 @@ PLATFORMS = [
 
 UPDATE_IMG = "container_images_update_available"
 
-SERVICE_CLOUDSYNC_RUN = "cloudsync_run"
-SCHEMA_SERVICE_CLOUDSYNC_RUN = {}
-
-SERVICE_DATASET_SNAPSHOT = "dataset_snapshot"
-SCHEMA_SERVICE_DATASET_SNAPSHOT = {}
-
-SERVICE_SERVICE_RELOAD = "service_reload"
-SCHEMA_SERVICE_SERVICE_RELOAD = {}
-
 TO_REDACT = {
     "username",
     "password",
