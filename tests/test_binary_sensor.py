@@ -3,8 +3,10 @@
 from collections.abc import Generator
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 # ---------------------------------------------------------------------------
 # Pool binary sensor
@@ -161,3 +163,29 @@ async def test_alert_sensor_creates_persistent_notification(
 #     await hass.async_block_till_done()
 #     notifications = hass.data.get("persistent_notification", {})
 #     assert "abc-999" not in notifications
+
+
+# ---------------------------------------------------------------------------
+# Alert binary sensor
+# ---------------------------------------------------------------------------
+
+
+async def test_alert_sensor_created_once(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    truenas_ws: Generator[AsyncMock | MagicMock],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A single alert entity is created, whatever the number of event keys."""
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    alerts = [
+        entry
+        for entry in er.async_entries_for_config_entry(
+            er.async_get(hass), config_entry.entry_id
+        )
+        if entry.unique_id.endswith("-alerts")
+    ]
+    assert len(alerts) == 1
+    assert "does not generate unique IDs" not in caplog.text

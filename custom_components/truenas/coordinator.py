@@ -85,9 +85,9 @@ class TruenasDataUpdateCoordinator(DataUpdateCoordinator):
 
         async def close_websocket(_: Event) -> None:
             """Close WebSocket on HA shutdown."""
-            if self.unsub:
-                self.unsub()
-                self.unsub = None
+            # A one-time listener is removed by HA when it fires: calling
+            # unsub() here would try to remove it twice.
+            self.unsub = None
             await self.websocket.async_close()
 
         # Cleanup sur shutdown
