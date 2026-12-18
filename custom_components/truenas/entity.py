@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from homeassistant.const import CONF_NAME
+from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT, CONF_SSL
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -30,6 +30,17 @@ _SUPPORTS_VIA_DEVICE_ID = (
 _SUPPORTS_DEVICE_BY_IDENTIFIER = hasattr(
     dr.DeviceRegistry, "async_get_device_by_identifier"
 )
+
+
+def _configuration_url(data: Mapping[str, Any]) -> str:
+    """Return the TrueNAS web UI URL, using TLS when the integration does."""
+    scheme, default_port = ("https", 443) if data.get(CONF_SSL, True) else ("http", 80)
+    host: str = data[CONF_HOST]
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"  # IPv6 literal
+    port = data.get(CONF_PORT)
+    netloc = host if port in (None, default_port) else f"{host}:{port}"
+    return f"{scheme}://{netloc}"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -107,7 +118,7 @@ class TruenasEntity(CoordinatorEntity[TruenasDataUpdateCoordinator], Entity):
                 manufacturer=system_info.get("system_manufacturer"),
                 sw_version=system_info.get("version"),
                 model=system_info.get("system_product"),
-                configuration_url=f"http://{system_info['hostname']}",
+                configuration_url=_configuration_url(coordinator.config_entry.data),
                 name=identifier,
             )
 
