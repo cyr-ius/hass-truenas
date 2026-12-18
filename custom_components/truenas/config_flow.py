@@ -18,9 +18,10 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from truenaspy import (
     AuthenticationFailed,
-    ConnectionError,
+    TruenasConnectionError,
     TruenasException,
     TruenasWebsocket,
+    WebsocketError,
 )
 
 from .const import CONF_CHECK_DEV_VERSION, CONF_NOTIFY, DEFAULT_PORT, DOMAIN
@@ -88,7 +89,7 @@ class TruenasFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "invalid_auth"
             except AuthenticationFailed:
                 errors["base"] = "invalid_auth"
-            except ConnectionError:
+            except TruenasConnectionError, WebsocketError:
                 errors["base"] = "cannot_connect"
             except TruenasException:
                 errors["base"] = "unknown"

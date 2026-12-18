@@ -28,6 +28,12 @@ SCHEMA_SERVICE_SERVICE_RELOAD = {}
 TO_REDACT = {
     "username",
     "password",
+    "credentials",
+    "ssh_credentials",
+    "attributes",
+    "private_key",
+    "token",
+    "secret",
     "encryption_password",
     "encryption_salt",
     "host",
