@@ -145,7 +145,13 @@ async def async_setup_entry(
 
     entities = []
     for description in resources:
+        if not description.id:
+            # Single entity (e.g. alerts): iterating over the api data would
+            # create one duplicate per key, all sharing the same unique id.
+            entities.append(description.cls(coordinator, description))
+            continue
         for value in coordinator.data.get(description.api, {}):
-            uid = value[description.id] if description.id else None
-            entities.extend([description.cls(coordinator, description, uid)])
+            entities.append(
+                description.cls(coordinator, description, value[description.id])
+            )
     async_add_entities(entities)
