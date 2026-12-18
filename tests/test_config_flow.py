@@ -16,8 +16,12 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from truenaspy import AuthenticationFailed, TruenasException
-from truenaspy import ConnectionError as TruenasConnectionError
+from truenaspy import (
+    AuthenticationFailed,
+    TruenasConnectionError,
+    TruenasException,
+    WebsocketError,
+)
 
 from custom_components.truenas.const import (
     CONF_CHECK_DEV_VERSION,
@@ -118,13 +122,20 @@ async def test_user_authentication_failed_exception(
     assert result["errors"]["base"] == "invalid_auth"
 
 
-async def test_user_connection_error_exception(hass: HomeAssistant, truenas_ws) -> None:
-    """L'erreur cannot_connect est affichée sur ConnectionError."""
+@pytest.mark.parametrize(
+    "error",
+    [
+        TruenasConnectionError("Connection failed"),
+        WebsocketError("Cannot connect to host"),
+    ],
+)
+async def test_user_connection_error_exception(
+    hass: HomeAssistant, truenas_ws, error: Exception
+) -> None:
+    """cannot_connect is shown on a connection error."""
     with patch("custom_components.truenas.config_flow.TruenasWebsocket") as mock:
         mock.return_value = truenas_ws
-        mock.return_value.async_connect.side_effect = TruenasConnectionError(
-            "Connection failed"
-        )
+        mock.return_value.async_connect.side_effect = error
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}, data=MOCK_CONFIG
         )
