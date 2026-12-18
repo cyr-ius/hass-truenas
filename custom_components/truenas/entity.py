@@ -10,7 +10,6 @@ from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
-from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -63,14 +62,14 @@ class TruenasEntity(CoordinatorEntity[TruenasDataUpdateCoordinator], Entity):
         self.entity_description = entity_description
         self.uid = uid
 
-        if entity_description.name and entity_description.name != UNDEFINED:
+        if isinstance(entity_description.name, str) and entity_description.name:
             self._attr_name = entity_description.name.capitalize()
         if uid:
             # TrueNAS ids can be integers (e.g. cloud sync tasks): only the
             # name is a string, self.uid keeps the API type for data lookups.
             self._attr_name = (
                 f"{uid} {self.name}".capitalize()
-                if self.name not in {UNDEFINED, None}
+                if isinstance(self.name, str)
                 else str(uid).capitalize()
             )
 
