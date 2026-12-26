@@ -24,10 +24,10 @@ lint = ["prek"]
 dev = [
     {include-group = "lint"},
     "truenaspy",
-    "pytest",
-    "pytest-homeassistant-custom-component",
+    "pytest-homeassistant==2026.12.3",
     "async-upnp-client",
     "ruff",
+    "pytest-cov>=7.1.0",
 ]
 
 [tool.setuptools]
@@ -67,11 +67,13 @@ ignore = ["E402"]
 
 [tool.pytest.ini_options]
 minversion = "7.0"
-addopts = "-ra --cov=custom_components --cov-report=term-missing --cov-fail-under=85"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx -ra --cov=custom_components --cov-report=term-missing --cov-fail-under=85"
 pythonpath = ["."]
 testpaths = ["tests/"]
 python_files = ["test_*.py"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 log_cli = true
 
 [tool.codespell]
