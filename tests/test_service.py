@@ -7,10 +7,10 @@ import pytest
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_ENTITY_ID, CONF_NAME
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, MockUser
 
 from custom_components.truenas.const import DOMAIN
 from custom_components.truenas.coordinator import TruenasDataUpdateCoordinator
@@ -276,3 +276,33 @@ async def test_service_requires_entity_id(
         await hass.services.async_call(
             DOMAIN, SERVICE_SERVICE_RELOAD, {}, blocking=True
         )
+
+
+async def test_service_requires_control_permission(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    truenas_ws: Generator[AsyncMock | MagicMock],
+    hass_read_only_user: MockUser,
+    hass_admin_user: MockUser,
+) -> None:
+    """Only a user allowed to control the entity reaches the NAS."""
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    truenas_ws.async_call.reset_mock()
+
+    async def _reload(user_id: str) -> None:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_SERVICE_RELOAD,
+            {CONF_ENTITY_ID: "switch.truenas_test_services_cifs"},
+            blocking=True,
+            context=Context(user_id=user_id),
+        )
+
+    for user_id in (hass_read_only_user.id, "unknown-user"):
+        with pytest.raises(Unauthorized):
+            await _reload(user_id)
+    truenas_ws.async_call.assert_not_awaited()
+
+    await _reload(hass_admin_user.id)
+    truenas_ws.async_call.assert_awaited_once()

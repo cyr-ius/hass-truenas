@@ -1,11 +1,12 @@
 """Tests for the TrueNAS data update coordinator."""
 
+from collections.abc import Generator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiohttp import WebSocketError
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from truenaspy import TruenasException
@@ -259,6 +260,14 @@ async def test_fetch_data_debug_log_redacts_credentials(
                 },
             }
         ],
+        "vm.query": [
+            {
+                "name": "vm1",
+                "vnc_password": "vnc-secret",
+                "environment": {"DB_PASS": "env-secret"},
+                "raw": {"config": "raw-secret"},
+            }
+        ],
     }
 
     async def _call(method: str, params: Any = None) -> Any:
@@ -271,8 +280,38 @@ async def test_fetch_data_debug_log_redacts_credentials(
         data = await coordinator._fetch_data()
 
     assert "Truenas Data" in caplog.text
-    for secret in ("cloud-enc-pass", "s3-secret", "ssh-private-key"):
+    for secret in (
+        "cloud-enc-pass",
+        "s3-secret",
+        "ssh-private-key",
+        "vnc-secret",
+        "env-secret",
+        "raw-secret",
+    ):
         assert secret not in caplog.text
     # The data handed to the entities is left untouched.
     assert data["cloudsync"][0]["encryption_password"] == "cloud-enc-pass"
     assert data["cloudsync"][0]["path"] == "/mnt/tank/data"
+
+
+@pytest.mark.parametrize("setup_fails", [False, True])
+async def test_websocket_closed_when_entry_is_not_loaded(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    truenas_ws: Generator[AsyncMock | MagicMock],
+    setup_fails: bool,
+) -> None:
+    """No authenticated session outlives an unloaded or failed entry."""
+    if setup_fails:
+        truenas_ws.async_call.side_effect = TruenasException("ws error")
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    if setup_fails:
+        assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    else:
+        truenas_ws.async_close.assert_not_awaited()
+        assert await hass.config_entries.async_unload(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    truenas_ws.async_close.assert_awaited_once()
