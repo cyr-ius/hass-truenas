@@ -26,7 +26,7 @@ BUTTON_LIST: Final[tuple[TruenasButtonEntityDescription, ...]] = (
         key="restart",
         name="Restart",
         icon="mdi:restart-alert",
-        fn="system.reboot.info",
+        fn="system.reboot",
         device="System",
         api="system_infos",
     ),
@@ -41,6 +41,9 @@ BUTTON_LIST: Final[tuple[TruenasButtonEntityDescription, ...]] = (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# TrueNAS requires a non-empty reason to reboot or shut down.
+_REASON: Final = "Requested from Home Assistant"
 
 
 async def async_setup_entry(
@@ -63,7 +66,7 @@ class ButtonSensor(TruenasEntity, ButtonEntity):
         """Handle the button press."""
         try:
             await self.coordinator.websocket.async_call(
-                method=self.entity_description.fn
+                method=self.entity_description.fn, params=[_REASON]
             )
         except TruenasException as error:
             _LOGGER.error(error)

@@ -3,11 +3,12 @@
 from collections.abc import Generator
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN
 from homeassistant.components.button import SERVICE_PRESS
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant
 from truenaspy import TruenasException
 
 # ---------------------------------------------------------------------------
@@ -33,23 +34,31 @@ async def test_button_setup_creates_both_buttons(
 # ---------------------------------------------------------------------------
 
 
-async def test_restart_button_press_calls_websocket(
+@pytest.mark.parametrize(
+    ("button", "method"),
+    [("restart", "system.reboot"), ("stop", "system.shutdown")],
+)
+async def test_button_press_calls_websocket(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
     truenas_ws: Generator[AsyncMock | MagicMock],
-    service_calls: list[ServiceCall],
+    button: str,
+    method: str,
 ) -> None:
-    """Appuyer sur Restart appelle websocket avec method='system.reboot.info'."""
+    """Each button calls its TrueNAS method with the mandatory reason."""
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
-    data = {ATTR_ENTITY_ID: "button.truenas_test_system_restart"}
-
     await hass.services.async_call(
-        BUTTON_DOMAIN, SERVICE_PRESS, service_data=data, blocking=True
+        BUTTON_DOMAIN,
+        SERVICE_PRESS,
+        {ATTR_ENTITY_ID: f"button.truenas_test_system_{button}"},
+        blocking=True,
     )
-    await hass.async_block_till_done()
-    assert len(service_calls) == 1
+
+    truenas_ws.async_call.assert_any_await(
+        method=method, params=["Requested from Home Assistant"]
+    )
 
 
 async def test_button_press_truenas_exception_is_caught(

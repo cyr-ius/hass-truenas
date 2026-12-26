@@ -62,6 +62,15 @@ class TruenasDataUpdateCoordinator(DataUpdateCoordinator):
         )
 
         self._setup_websocket_monitoring()
+        # Also runs when the first refresh fails: a retry creates a new websocket.
+        self.config_entry.async_on_unload(self._async_close_websocket)
+
+    async def _async_close_websocket(self) -> None:
+        """Close the websocket when the config entry is unloaded."""
+        if self.unsub is not None:
+            self.unsub()
+            self.unsub = None
+        await self.websocket.async_close()
 
     async def _ensure_connection(self) -> None:
         """Ensure websocket is connected."""
