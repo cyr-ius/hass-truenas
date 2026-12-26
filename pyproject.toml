@@ -30,6 +30,11 @@ dev = [
     "pytest-cov>=7.1.0",
 ]
 
+[tool.uv]
+# orjson has unpatched vulnerabilities. Home Assistant redirects its imports to
+# the meteorjson fork, so the original package is not needed.
+exclude-dependencies = ["orjson"]
+
 [tool.setuptools]
 packages = []
 
